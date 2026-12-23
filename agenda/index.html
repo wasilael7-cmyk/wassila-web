@@ -8,6 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#3B2F2A">
 <meta name="robots" content="noindex,nofollow">
+<script src="../supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -70,13 +72,13 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
 <body>
 
 <div id="clave" class="clave" hidden>
-  <form id="claveForm" autocomplete="off">
-    <h2 id="claveTitulo">Clave de acceso</h2>
-    <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" aria-label="Clave" required>
-    <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Repite la clave" aria-label="Repite la clave" hidden>
-    <span id="claveError" class="aviso"></span>
-    <button class="btn" type="submit">Entrar</button>
-    <span class="meta">La clave de 4 a 6 números se guarda en este dispositivo. Si la olvidas, habrá que borrar la app y perderás los datos, por eso haz copias de seguridad.</span>
+  <form id="loginForm" autocomplete="on">
+    <h2>Agenda privada</h2>
+    <input id="loginEmail" type="email" autocomplete="username" placeholder="Email" aria-label="Email" required>
+    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña" required>
+    <span id="loginError" class="aviso" role="status"></span>
+    <button class="btn" type="submit">Iniciar sesión</button>
+    <span class="meta">Usa la cuenta de administración creada en Supabase.</span>
   </form>
 </div>
 
@@ -99,6 +101,7 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
     <button role="tab" data-v="leads" aria-selected="false">Solicitudes</button>
     <button role="tab" data-v="nuevo" aria-selected="false">Nueva</button>
     <button role="tab" data-v="ajustes" aria-selected="false">Ajustes</button>
+    <button id="logout" type="button">Salir</button>
   </nav>
 </header>
 
@@ -142,7 +145,7 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
 
   <section id="vAjustes" hidden>
     <h2>Ajustes</h2>
-    <div class="nota">Tus datos se guardan solo en este dispositivo. Haz una copia de seguridad de vez en cuando; si borras los datos del navegador, se pierden.</div>
+    <div class="nota">Las solicitudes de clientes se guardan en la base compartida. Las citas de agenda y los cambios manuales siguen guardándose en este dispositivo.</div>
     <div class="card">
       <strong>Avisos de citas</strong>
       <span class="meta">Te avisa 30 minutos antes de cada cita del día. Funciona mientras la app esté abierta.</span>
@@ -150,7 +153,7 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
     </div>
     <div class="card">
       <strong>Solicitudes de la web</strong>
-      <span class="meta">Las solicitudes se leen directamente de la base local de este navegador. Si abriste la web en otro dispositivo, tendrás que abrir esta agenda en ese mismo dispositivo.</span>
+      <span class="meta">Las solicitudes se sincronizan con Supabase cuando tienes la agenda abierta y la sesión iniciada.</span>
       <div class="acc"><button class="btn sm" id="bTraer">Actualizar solicitudes</button></div>
       <span id="estadoSync" class="meta"></span>
     </div>
@@ -302,7 +305,7 @@ $('listaLeads').addEventListener('click', e => {
   const lead = datos.leads.find(l => l.id === card.dataset.id);
   if (!lead) return;
 
-  if (e.target.dataset.desc) { lead.estado = 'descartada'; guardar(); return; }
+  if(e.target.dataset.desc) { lead.estado = 'descartada'; guardar(); actualizarEstadoRemoto(lead.id,'descartada'); return; }
 
   if (e.target.dataset.huecos) {
     const fecha = card.querySelector('.fd').value;
@@ -325,6 +328,7 @@ $('listaLeads').addEventListener('click', e => {
     });
     lead.estado = 'agendada'; lead.fechaCita = fecha; lead.inicioCita = inicio;
     guardar();
+    actualizarEstadoRemoto(lead.id,'agendada');
     document.querySelector('nav button[data-v="agenda"]').click();
     $('fDia').value = fecha; renderAgenda();
   }
@@ -394,81 +398,108 @@ pintarEstadoAvisos();
 renderAll();
 revisarAvisos();
 
-/* ===== Solicitudes de la web (base local) ===== */
-const CLAVE_SOLICITUDES='wassila-solicitudes-web-v1';
-function traerSolicitudes(automatico) {
-  let solicitudes=[];
-  try{solicitudes=JSON.parse(localStorage.getItem(CLAVE_SOLICITUDES)||'[]')}catch(err){solicitudes=[]}
-  const ids=new Set(datos.leads.map(l=>l.id));
+/* ===== Supabase: acceso y sincronización de solicitudes ===== */
+let backend=null;
+let subscription=null;
+const idsSolicitudes=new Set();
+const configurado=window.WASSILA_SUPABASE_URL&&window.WASSILA_SUPABASE_ANON_KEY&&window.supabase;
+
+async function syncSolicitudes(avisar=false){
+  if(!backend)return;
+  const idsAntes=new Set(idsSolicitudes);
+  const {data:solicitudes,error}=await backend.from('solicitudes').select('*').order('created_at',{ascending:false});
+  if(error){
+    $('estadoSync').textContent='No se pudieron cargar las solicitudes. Revisa la conexión e inténtalo de nuevo.';
+    console.error('Error cargando solicitudes:',error);
+    return;
+  }
   let nuevas=0;
   solicitudes.forEach(s=>{
-    if(ids.has(s.id))return;
-    const online=/online/i.test(s.modalidad||'');
-    datos.leads.push({
-      id:s.id,nombre:s.nombre||'',telefono:s.telefono||'',negocio:s.negocio||'',tipo:s.tipo||'',
-      modalidad:online?'online':'presencial',
+    const modalidad=/online/i.test(s.modalidad||'')?'online':'presencial';
+    const lead={
+      id:s.id,nombre:s.nombre,telefono:s.telefono,negocio:s.negocio||'',tipo:s.tipo||'',
+      email:s.email||'',modalidad,
       zona:ZONAS[s.ciudad]?s.ciudad:(s.ciudad||'Palafrugell'),
-      fecha:s.fecha||'',duracion_min:90,
+      fecha:s.dia_preferido||'',duracion_min:90,
       notas:[s.mensaje,s.email?'Email: '+s.email:'',s.ciudad&&!ZONAS[s.ciudad]?'Zona escrita: '+s.ciudad:''].filter(Boolean).join('\n'),
-      estado:'nueva',creado:s.creado||new Date().toISOString()
+      estado:s.estado,creado:s.created_at
+    };
+    const oldIndex=datos.leads.findIndex(item=>item.id===s.id);
+    if(oldIndex===-1){datos.leads.push(lead);nuevas++;}
+    else datos.leads[oldIndex]=lead;
+    idsSolicitudes.add(s.id);
+  });
+  if(nuevas)guardar();
+  $('estadoSync').textContent=nuevas?nuevas+' solicitud(es) nueva(s) recibida(s)':'Solicitudes sincronizadas.';
+  if(avisar&&nuevas&&'Notification' in window&&Notification.permission==='granted'){
+    new Notification(nuevas===1?'Nueva solicitud recibida':'Solicitudes recibidas',{
+      body:nuevas===1?solicitudes.find(item=>!idsAntes.has(item.id))?.nombre:'Hay '+nuevas+' solicitudes nuevas'
     });
-    nuevas++;
-  });
-  if(nuevas){
-    guardar();
-    if('Notification' in window && Notification.permission==='granted'){
-      new Notification(nuevas===1?'Nueva solicitud recibida':'Solicitudes recibidas',{
-        body:nuevas===1?solicitudes[solicitudes.length-1].nombre:'Hay '+nuevas+' solicitudes nuevas'
-      });
-    }
   }
-  $('estadoSync').textContent=nuevas?nuevas+' solicitud(es) nueva(s) recibida(s)':(automatico?'':'No hay solicitudes nuevas.');
 }
-$('bTraer').addEventListener('click',()=>traerSolicitudes(false));
-window.addEventListener('storage',e=>{
-  if(e.key===CLAVE_SOLICITUDES)traerSolicitudes(true);
-});
-const canal=new BroadcastChannel('wassila-solicitudes');
-canal.addEventListener('message',()=>traerSolicitudes(true));
-traerSolicitudes(true);
 
-/* ===== Clave de acceso (PIN guardado en el dispositivo) ===== */
-(async function claveAcceso() {
-  const CLAVE_PIN = 'wassila-pin-v1';
-  const cfg = JSON.parse(localStorage.getItem(CLAVE_PIN) || 'null');
-  const pantalla = $('clave'), titulo = $('claveTitulo'), p1 = $('pin1'), p2 = $('pin2'), err = $('claveError');
-  const salt = cfg?.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
-  const hash = async pin => {
-    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '|' + pin));
-    return Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('');
-  };
-  const mostrar = () => {
-    pantalla.hidden = false; p1.value = ''; p2.value = ''; err.textContent = '';
-    titulo.textContent = cfg ? 'Introduce tu clave' : 'Crea tu clave de acceso';
-    p2.hidden = !!cfg; p2.required = !cfg;
-    setTimeout(() => p1.focus(), 50);
-  };
-  $('claveForm').addEventListener('submit', async e => {
+async function actualizarEstadoRemoto(id,estado){
+  if(!backend||!idsSolicitudes.has(id))return;
+  const {error}=await backend.from('solicitudes').update({estado}).eq('id',id);
+  if(error){
+    $('estadoSync').textContent='No se pudo guardar el estado en la base compartida.';
+    console.error('Error actualizando solicitud:',error);
+  }
+}
+
+function mostrarAgenda(){
+  $('clave').hidden=true;
+  syncSolicitudes();
+  if(subscription)backend.removeChannel(subscription);
+  subscription=backend.channel('solicitudes-en-tiempo-real')
+    .on('postgres_changes',{event:'*',schema:'public',table:'solicitudes'},()=>syncSolicitudes(true))
+    .subscribe();
+  clearInterval(window.wassilaSyncTimer);
+  window.wassilaSyncTimer=setInterval(()=>syncSolicitudes(true),60000);
+}
+
+if(!configurado){
+  $('clave').hidden=false;
+  $('loginError').textContent='La agenda necesita la URL y la clave pública de Supabase para conectarse.';
+  $('loginForm').querySelector('button').disabled=true;
+}else{
+  backend=window.supabase.createClient(window.WASSILA_SUPABASE_URL,window.WASSILA_SUPABASE_ANON_KEY);
+  $('loginForm').addEventListener('submit',async e=>{
     e.preventDefault();
-    const pin = p1.value;
-    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'La clave debe tener entre 4 y 6 números.'; return; }
-    if (!cfg) {
-      if (pin !== p2.value) { err.textContent = 'Las claves no coinciden.'; return; }
-      localStorage.setItem(CLAVE_PIN, JSON.stringify({ salt, hash: await hash(pin) }));
-      location.reload();
-      return;
+    const button=e.target.querySelector('button');
+    const err=$('loginError');
+    button.disabled=true;
+    err.textContent='Comprobando acceso…';
+    const {error}=await backend.auth.signInWithPassword({
+      email:$('loginEmail').value.trim(),
+      password:$('loginPassword').value
+    });
+    button.disabled=false;
+    if(error){err.textContent='No se pudo iniciar sesión. Comprueba el email y la contraseña.';return;}
+    err.textContent='';
+    mostrarAgenda();
+  });
+  backend.auth.getSession().then(({data,error})=>{
+    if(error){$('loginError').textContent='No se pudo comprobar la sesión.';return;}
+    if(data.session)mostrarAgenda();
+    else $('clave').hidden=false;
+  });
+  $('logout').addEventListener('click',async()=>{
+    await backend.auth.signOut();
+    if(subscription)backend.removeChannel(subscription);
+    clearInterval(window.wassilaSyncTimer);
+    $('clave').hidden=false;
+    $('loginError').textContent='';
+  });
+  $('bTraer').addEventListener('click',()=>syncSolicitudes());
+  backend.auth.onAuthStateChange((_event,session)=>{
+    if(!session){
+      $('clave').hidden=false;
+      if(subscription)backend.removeChannel(subscription);
+      clearInterval(window.wassilaSyncTimer);
     }
-    if (await hash(pin) === cfg.hash) { pantalla.hidden = true; p1.value = ''; }
-    else { err.textContent = 'Clave incorrecta.'; p1.value = ''; p1.focus(); }
   });
-  // Bloquear si la app ha estado más de 1 minuto en segundo plano
-  let ocultaDesde = 0;
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { ocultaDesde = Date.now(); return; }
-    if (cfg && ocultaDesde && Date.now() - ocultaDesde > 60000) mostrar();
-  });
-  mostrar();
-})();
+}
 </script>
 </body>
 </html>

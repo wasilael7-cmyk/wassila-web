@@ -404,7 +404,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
       <p><strong>Para qué:</strong> responder tu consulta y, si lo pides, preparar un presupuesto para tu web.</p>
       <p><strong>Base legal:</strong> tu consentimiento al enviar el formulario y la aplicación de medidas precontractuales si pides presupuesto.</p>
       <p><strong>Cuánto tiempo:</strong> el necesario para responder tu consulta. Si contratas, durante la relación y los plazos legales. Si no contratas, los elimino en un máximo de 12 meses.</p>
-      <p><strong>Quién más los ve:</strong> no vendo ni cedo tus datos. La versión actual guarda las solicitudes en el navegador y solo las puede consultar desde la agenda privada de este dispositivo.</p>
+      <p><strong>Quién más los ve:</strong> no vendo tus datos. Las solicitudes se almacenan en una base de datos de Supabase y solo son accesibles desde la agenda con una cuenta autorizada. Supabase presta el servicio de alojamiento de la base de datos.</p>
       <p><strong>Tus derechos:</strong> puedes pedir acceso, rectificación, supresión, limitación, oposición y portabilidad escribiéndome por WhatsApp al +34 631 915 864. También puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).</p>
       <p><strong>Última actualización:</strong> diciembre de 2026.</p>
     </div>
@@ -418,6 +418,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
   </div>
 </footer>
 
+<script src="supabase-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const q=id=>document.getElementById(id);
 
@@ -426,25 +428,50 @@ q('zona').addEventListener('change',e=>{
   q('zoneNote').textContent='Trabajo en persona en '+e.target.value+': diagnóstico, fotos y textos juntas.';
 });
 
-/* Formulario: guarda la solicitud en la base local del navegador */
-const CLAVE_SOLICITUDES='wassila-solicitudes-web-v1';
-q('f').addEventListener('submit',e=>{
+/* Formulario: guarda la solicitud en la base compartida */
+const supabaseReady=()=>window.WASSILA_SUPABASE_URL&&window.WASSILA_SUPABASE_ANON_KEY&&window.supabase;
+if(!supabaseReady()){
+  q('formStatus').hidden=false;
+  q('formStatus').textContent='El formulario estará disponible cuando se conecte la agenda.';
+  q('f').querySelector('button[type="submit"]').disabled=true;
+}
+q('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const nombre=q('nombre').value.trim();
   if(!nombre)return;
-  let solicitudes=[];
-  try{solicitudes=JSON.parse(localStorage.getItem(CLAVE_SOLICITUDES)||'[]')}catch(err){}
-  solicitudes.push({
-    id:crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2),
-    creado:new Date().toISOString(),nombre:nombre,negocio:q('negocio').value.trim(),tipo:q('tipo').value,
-    ciudad:q('ciudad').value.trim(),email:q('email').value.trim(),telefono:q('telefono').value.trim(),
-    modalidad:q('modalidad').value,fecha:q('dia').value,mensaje:q('mensaje').value.trim()
-  });
-  localStorage.setItem(CLAVE_SOLICITUDES,JSON.stringify(solicitudes));
-  try{new BroadcastChannel('wassila-solicitudes').postMessage({solicitud:true})}catch(err){}
-  q('f').reset();
-  q('formStatus').hidden=false;
-  q('formStatus').textContent='Gracias, '+nombre+'. Tu solicitud se ha registrado en la agenda.';
+  const status=q('formStatus');
+  const button=q('f').querySelector('button[type="submit"]');
+  status.hidden=false;
+  if(!supabaseReady()){
+    status.textContent='El formulario aún no está conectado a la agenda. Inténtalo más tarde.';
+    return;
+  }
+  button.disabled=true;
+  button.textContent='Enviando…';
+  try{
+    const client=window.supabase.createClient(window.WASSILA_SUPABASE_URL,window.WASSILA_SUPABASE_ANON_KEY);
+    const {error}=await client.from('solicitudes').insert({
+      nombre,
+      negocio:q('negocio').value.trim(),
+      tipo:q('tipo').value,
+      ciudad:q('ciudad').value.trim(),
+      email:q('email').value.trim(),
+      telefono:q('telefono').value.trim(),
+      modalidad:q('modalidad').value,
+      dia_preferido:q('dia').value||null,
+      mensaje:q('mensaje').value.trim(),
+      estado:'nueva'
+    });
+    if(error)throw error;
+    q('f').reset();
+    status.textContent='Gracias, '+nombre+'. Tu solicitud se ha enviado a la agenda.';
+  }catch(error){
+    console.error('Error enviando solicitud a la agenda:',error);
+    status.textContent='No se pudo enviar la solicitud. Inténtalo de nuevo más tarde.';
+  }finally{
+    button.disabled=false;
+    button.textContent='Enviar solicitud';
+  }
 });
 </script>
 
