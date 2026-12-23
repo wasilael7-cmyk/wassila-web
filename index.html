@@ -427,16 +427,27 @@ q('zona').addEventListener('change',e=>{
   q('zoneNote').textContent='Trabajo en persona en '+e.target.value+': diagnóstico, fotos y textos juntas.';
 });
 
-/* Formulario: prepara el mensaje para WhatsApp */
-q('f').addEventListener('submit',e=>{
+/* Formulario: guarda la solicitud en la hoja de Google (la agenda la recoge) */
+const ENDPOINT_SOLICITUDES='PEGAR_URL_DEL_SCRIPT';
+q('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const nombre=q('nombre').value.trim();
   if(!nombre)return;
-  const msg='Hola, soy '+nombre+'. Mi negocio: '+(q('negocio').value||'sin nombre')+' ('+q('tipo').value+', '+(q('ciudad').value||'zona sin indicar')+'). Me interesa: '+q('modalidad').value+'. Día preferido: '+(q('dia').value||'sin elegir')+'. Quiero que la web resuelva: '+(q('mensaje').value||'lo que más me preguntan mis clientes')+'.';
-  q('texto').textContent=msg;
-  q('waLink').href='https://wa.me/34631915864?text='+encodeURIComponent(msg);
+  const solicitud={id:(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2)),
+    creado:new Date().toISOString(),nombre:nombre,negocio:q('negocio').value.trim(),tipo:q('tipo').value,
+    ciudad:q('ciudad').value.trim(),modalidad:q('modalidad').value,fecha:q('dia').value,mensaje:q('mensaje').value.trim()};
+  try{
+    if(!ENDPOINT_SOLICITUDES.startsWith('https://'))throw new Error('sin configurar');
+    await fetch(ENDPOINT_SOLICITUDES,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(solicitud)});
+    q('texto').textContent='Gracias, '+nombre+'. He recibido tu solicitud y te escribo en breve para confirmar la fecha.';
+  }catch(err){
+    q('texto').textContent='No se ha podido enviar el formulario. Escríbeme directamente por WhatsApp al +34 631 915 864.';
+  }
+  q('copy').hidden=true;
+  q('waLink').hidden=true;
   q('out').hidden=false;
   q('out').scrollIntoView({behavior:'smooth',block:'center'});
+  if(!q('texto').textContent.startsWith('No se'))q('f').reset();
 });
 q('copy').addEventListener('click',async()=>{
   try{await navigator.clipboard.writeText(q('texto').textContent);q('copied').textContent='Copiado.';}
