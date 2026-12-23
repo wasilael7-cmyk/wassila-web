@@ -29,6 +29,13 @@ nav button{flex:1 1 auto;background:transparent;color:var(--cream);border:1px so
 nav button[aria-selected="true"]{background:var(--cream);color:var(--brown)}
 main{max-width:980px;margin:0 auto;padding:22px 16px 80px}
 section[hidden]{display:none}
+.clave{position:fixed;inset:0;background:var(--brown);color:var(--cream);display:grid;place-items:center;z-index:100;padding:24px}
+.clave[hidden]{display:none}
+.clave form{display:grid;gap:14px;width:min(320px,88vw);text-align:center}
+.clave h2{color:var(--cream);margin:0}
+.clave input{text-align:center;font-size:24px;letter-spacing:.4em}
+.clave .meta{color:var(--gold-claro);font-size:.85rem}
+.clave .aviso{color:#F2D9D2}
 h2{font-family:var(--display);font-weight:600;font-size:1.9rem;margin:0 0 12px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
 input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);width:100%;min-width:0}
@@ -61,6 +68,17 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
 </style>
 </head>
 <body>
+
+<div id="clave" class="clave" hidden>
+  <form id="claveForm" autocomplete="off">
+    <h2 id="claveTitulo">Clave de acceso</h2>
+    <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" aria-label="Clave" required>
+    <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Repite la clave" aria-label="Repite la clave" hidden>
+    <span id="claveError" class="aviso"></span>
+    <button class="btn" type="submit">Entrar</button>
+    <span class="meta">La clave de 4 a 6 números se guarda en este dispositivo. Si la olvidas, habrá que borrar la app y perderás los datos, por eso haz copias de seguridad.</span>
+  </form>
+</div>
 
 <header>
   <div class="marca">
@@ -369,6 +387,44 @@ setInterval(revisarAvisos, 60000);
 pintarEstadoAvisos();
 renderAll();
 revisarAvisos();
+
+/* ===== Clave de acceso (PIN guardado en el dispositivo) ===== */
+(async function claveAcceso() {
+  const CLAVE_PIN = 'wassila-pin-v1';
+  const cfg = JSON.parse(localStorage.getItem(CLAVE_PIN) || 'null');
+  const pantalla = $('clave'), titulo = $('claveTitulo'), p1 = $('pin1'), p2 = $('pin2'), err = $('claveError');
+  const salt = cfg?.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  const hash = async pin => {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '|' + pin));
+    return Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('');
+  };
+  const mostrar = () => {
+    pantalla.hidden = false; p1.value = ''; p2.value = ''; err.textContent = '';
+    titulo.textContent = cfg ? 'Introduce tu clave' : 'Crea tu clave de acceso';
+    p2.hidden = !!cfg; p2.required = !cfg;
+    setTimeout(() => p1.focus(), 50);
+  };
+  $('claveForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pin = p1.value;
+    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'La clave debe tener entre 4 y 6 números.'; return; }
+    if (!cfg) {
+      if (pin !== p2.value) { err.textContent = 'Las claves no coinciden.'; return; }
+      localStorage.setItem(CLAVE_PIN, JSON.stringify({ salt, hash: await hash(pin) }));
+      location.reload();
+      return;
+    }
+    if (await hash(pin) === cfg.hash) { pantalla.hidden = true; p1.value = ''; }
+    else { err.textContent = 'Clave incorrecta.'; p1.value = ''; p1.focus(); }
+  });
+  // Bloquear si la app ha estado más de 1 minuto en segundo plano
+  let ocultaDesde = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { ocultaDesde = Date.now(); return; }
+    if (cfg && ocultaDesde && Date.now() - ocultaDesde > 60000) mostrar();
+  });
+  mostrar();
+})();
 </script>
 </body>
 </html>
