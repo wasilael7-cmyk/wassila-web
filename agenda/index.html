@@ -150,10 +150,8 @@ input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px s
     </div>
     <div class="card">
       <strong>Solicitudes de la web</strong>
-      <span class="meta">Las personas que rellenan el formulario de tu web aparecen aquí. Pega la dirección del script y tu código secreto (los consigues al crear la hoja).</span>
-      <input id="sURL" type="url" placeholder="Dirección del script (https://script.google.com/...)" aria-label="Dirección del script">
-      <input id="sToken" type="password" placeholder="Código secreto" aria-label="Código secreto">
-      <div class="acc"><button class="btn sm" id="bGuardarSync">Guardar</button><button class="btn sm" id="bTraer">Traer solicitudes nuevas</button></div>
+      <span class="meta">Las solicitudes se leen directamente de la base local de este navegador. Si abriste la web en otro dispositivo, tendrás que abrir esta agenda en ese mismo dispositivo.</span>
+      <div class="acc"><button class="btn sm" id="bTraer">Actualizar solicitudes</button></div>
       <span id="estadoSync" class="meta"></span>
     </div>
     <div class="card">
@@ -396,47 +394,43 @@ pintarEstadoAvisos();
 renderAll();
 revisarAvisos();
 
-/* ===== Solicitudes de la web (hoja de Google) ===== */
-const CLAVE_SYNC = 'wassila-sync-v1';
-let sync = JSON.parse(localStorage.getItem(CLAVE_SYNC) || '{}');
-const SCRIPT_POR_DEFECTO = 'PEGAR_URL_DEL_SCRIPT';
-$('sURL').value = sync.url && sync.url !== SCRIPT_POR_DEFECTO ? sync.url : '';
-$('sToken').value = sync.token || '';
-
-async function traerSolicitudes(automatico) {
-  const url = sync.url, token = sync.token;
-  if (!url || !token) { if (!automatico) $('estadoSync').textContent = 'Guarda primero la dirección y el código.'; return; }
-  try {
-    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token));
-    const d = await r.json();
-    if (!d.solicitudes) throw new Error(d.error || 'respuesta vacía');
-    const ids = new Set(datos.leads.map(l => l.id));
-    let nuevas = 0;
-    d.solicitudes.forEach(s => {
-      if (ids.has(s.id)) return;
-      const online = /online/i.test(s.modalidad || '');
-      datos.leads.push({
-        id: s.id, nombre: s.nombre || '', telefono: s.telefono || '', negocio: s.negocio || '', tipo: s.tipo || '',
-        modalidad: online ? 'online' : 'presencial',
-        zona: ZONAS[s.ciudad] ? s.ciudad : (s.ciudad || 'Palafrugell'),
-        fecha: s.fecha || '', duracion_min: 90, notas: [s.mensaje, s.email ? 'Email: ' + s.email : '', s.ciudad && !ZONAS[s.ciudad] ? 'Zona escrita: ' + s.ciudad : ''].filter(Boolean).join('\n'),
-        estado: 'nueva', creado: s.creado || new Date().toISOString()
-      });
-      nuevas++;
+/* ===== Solicitudes de la web (base local) ===== */
+const CLAVE_SOLICITUDES='wassila-solicitudes-web-v1';
+function traerSolicitudes(automatico) {
+  let solicitudes=[];
+  try{solicitudes=JSON.parse(localStorage.getItem(CLAVE_SOLICITUDES)||'[]')}catch(err){solicitudes=[]}
+  const ids=new Set(datos.leads.map(l=>l.id));
+  let nuevas=0;
+  solicitudes.forEach(s=>{
+    if(ids.has(s.id))return;
+    const online=/online/i.test(s.modalidad||'');
+    datos.leads.push({
+      id:s.id,nombre:s.nombre||'',telefono:s.telefono||'',negocio:s.negocio||'',tipo:s.tipo||'',
+      modalidad:online?'online':'presencial',
+      zona:ZONAS[s.ciudad]?s.ciudad:(s.ciudad||'Palafrugell'),
+      fecha:s.fecha||'',duracion_min:90,
+      notas:[s.mensaje,s.email?'Email: '+s.email:'',s.ciudad&&!ZONAS[s.ciudad]?'Zona escrita: '+s.ciudad:''].filter(Boolean).join('\n'),
+      estado:'nueva',creado:s.creado||new Date().toISOString()
     });
-    if (nuevas) guardar();
-    $('estadoSync').textContent = nuevas ? nuevas + ' solicitud(es) nueva(s) traída(s).' : (automatico ? '' : 'No hay solicitudes nuevas.');
-  } catch (err) {
-    if (!automatico) $('estadoSync').textContent = 'No se pudo conectar. Revisa la dirección y el código.';
+    nuevas++;
+  });
+  if(nuevas){
+    guardar();
+    if('Notification' in window && Notification.permission==='granted'){
+      new Notification(nuevas===1?'Nueva solicitud recibida':'Solicitudes recibidas',{
+        body:nuevas===1?solicitudes[solicitudes.length-1].nombre:'Hay '+nuevas+' solicitudes nuevas'
+      });
+    }
   }
+  $('estadoSync').textContent=nuevas?nuevas+' solicitud(es) nueva(s) recibida(s)':(automatico?'':'No hay solicitudes nuevas.');
 }
-$('bGuardarSync').addEventListener('click', () => {
-  sync = { url: $('sURL').value.trim(), token: $('sToken').value.trim() };
-  localStorage.setItem(CLAVE_SYNC, JSON.stringify(sync));
-  $('estadoSync').textContent = 'Guardado.';
+$('bTraer').addEventListener('click',()=>traerSolicitudes(false));
+window.addEventListener('storage',e=>{
+  if(e.key===CLAVE_SOLICITUDES)traerSolicitudes(true);
 });
-$('bTraer').addEventListener('click', () => traerSolicitudes(false));
-if (sync.url && sync.url !== SCRIPT_POR_DEFECTO) traerSolicitudes(true);
+const canal=new BroadcastChannel('wassila-solicitudes');
+canal.addEventListener('message',()=>traerSolicitudes(true));
+traerSolicitudes(true);
 
 /* ===== Clave de acceso (PIN guardado en el dispositivo) ===== */
 (async function claveAcceso() {
