@@ -1,0 +1,2 @@
+window.WASSILA_SUPABASE_URL = "";
+window.WASSILA_SUPABASE_ANON_KEY = "";

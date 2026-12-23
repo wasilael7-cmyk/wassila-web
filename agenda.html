@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenda privada · Wassila</title>
+  <style>
+    :root{--cream:#F7F1E8;--brown:#3B2F2A;--ink:#2A211D;--gold:#B08D6A;--line:rgba(59,47,42,.15)}
+    *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,sans-serif}
+    .wrap{max-width:1120px;margin:0 auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px}
+    h1,h2{font-family:Georgia,serif}.btn{border:0;border-radius:999px;padding:12px 20px;background:var(--brown);color:var(--cream);font-weight:700;cursor:pointer}
+    .btn.secondary{background:white;color:var(--brown);border:1px solid var(--line)}.btn:disabled{opacity:.5}
+    .auth,.app{max-width:960px;margin:24px auto}.auth{max-width:420px;background:white;border:1px solid var(--line);border-radius:20px;padding:28px}
+    label{display:grid;gap:6px;margin:14px 0}.auth input,.request select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit}
+    .toolbar{display:flex;align-items:center;justify-content:space-between;margin:24px 0}.badge{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:999px;background:#b36b62;color:white}
+    .requests{display:grid;gap:14px}.request{background:white;border:1px solid var(--line);border-radius:18px;padding:20px}
+    .request-head{display:flex;justify-content:space-between;gap:16px;align-items:start}.request h2{font-size:1.35rem;margin:0 0 8px}
+    .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px 18px;color:#6d625b;font-size:.92rem}
+    .message{white-space:pre-wrap;margin:14px 0 0}.request select{max-width:180px}.empty{text-align:center;color:#6d625b;padding:50px 20px}
+    [hidden]{display:none!important}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top"><a href="index.html" style="color:inherit;text-decoration:none"><strong>Wassila</strong></a><button id="logout" class="btn secondary" hidden>Cerrar sesión</button></header>
+
+    <section id="auth" class="auth">
+      <h1>Acceso privado</h1>
+      <p>Inicia sesión con la cuenta de administración.</p>
+      <form id="login">
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Contraseña<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit" style="width:100%">Entrar</button>
+      </form>
+      <p id="authStatus" role="status"></p>
+    </section>
+
+    <main id="app" class="app" hidden>
+      <div class="toolbar">
+        <h1>Nuevas solicitudes <span id="count" class="badge">0</span></h1>
+        <button id="refresh" class="btn secondary">Actualizar</button>
+      </div>
+      <div id="requests" class="requests"></div>
+    </main>
+  </div>
+
+  <script src="supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    const configReady=()=>window.WASSILA_SUPABASE_URL&&window.WASSILA_SUPABASE_ANON_KEY;
+    const status=document.getElementById('authStatus');
+    let supabase=null;
+
+    if(!configReady()){
+      status.textContent='Esta agenda todavía no está conectada a Supabase.';
+    }else{
+      supabase=window.supabase.createClient(window.WASSILA_SUPABASE_URL,window.WASSILA_SUPABASE_ANON_KEY);
+    }
+
+    const escapeHtml=value=>String(value||'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+    async function load(){
+      if(!supabase)return;
+      const {data,error}=await supabase.from('solicitudes').select('*').order('created_at',{ascending:false});
+      if(error){document.getElementById('requests').innerHTML='<p class="empty">'+escapeHtml(error.message)+'</p>';return;}
+      document.getElementById('count').textContent=data.filter(row=>row.estado==='nueva').length;
+      const container=document.getElementById('requests');
+      if(!data.length){container.innerHTML='<p class="empty">No hay solicitudes todavía.</p>';return;}
+      container.innerHTML=data.map(row=>`
+        <article class="request">
+          <div class="request-head">
+            <div><h2>${escapeHtml(row.nombre)}</h2><div class="meta">
+              <span><strong>Negocio:</strong> ${escapeHtml(row.negocio||'Sin indicar')}</span>
+              <span><strong>Tipo:</strong> ${escapeHtml(row.tipo||'Sin indicar')}</span>
+              <span><strong>Zona:</strong> ${escapeHtml(row.ciudad||'Sin indicar')}</span>
+              <span><strong>Modalidad:</strong> ${escapeHtml(row.modalidad||'Sin indicar')}</span>
+              <span><strong>Email:</strong> ${escapeHtml(row.email||'Sin indicar')}</span>
+              <span><strong>Teléfono:</strong> ${escapeHtml(row.telefono||'Sin indicar')}</span>
+              <span><strong>Día preferido:</strong> ${escapeHtml(row.dia_preferido||'Sin elegir')}</span>
+              <span><strong>Recibida:</strong> ${escapeHtml(row.created_at?new Date(row.created_at).toLocaleString('es-ES'):'')}</span>
+            </div></div>
+            <select data-id="${row.id}" aria-label="Estado de la solicitud">
+              <option value="nueva"${row.estado==='nueva'?' selected':''}>Nueva</option>
+              <option value="contactada"${row.estado==='contactada'?' selected':''}>Contactada</option>
+              <option value="cerrada"${row.estado==='cerrada'?' selected':''}>Cerrada</option>
+            </select>
+          </div>
+          <p class="message">${escapeHtml(row.mensaje||'Sin descripción')}</p>
+        </article>`).join('');
+      container.querySelectorAll('select').forEach(select=>select.addEventListener('change',async()=>{
+        await supabase.from('solicitudes').update({estado:select.value}).eq('id',select.dataset.id);
+        await load();
+      }));
+    }
+
+    async function showApp(){
+      document.getElementById('auth').hidden=true;
+      document.getElementById('app').hidden=false;
+      document.getElementById('logout').hidden=false;
+      await load();
+      supabase.channel('solicitudes-agenda').on('postgres_changes',{event:'INSERT',schema:'public',table:'solicitudes'},load).subscribe();
+    }
+
+    document.getElementById('login').addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(!supabase){status.textContent='Supabase no está configurado.';return;}
+      const {error}=await supabase.auth.signInWithPassword({email:document.getElementById('email').value,password:document.getElementById('password').value});
+      if(error)status.textContent='Email o contraseña incorrectos.';
+      else showApp();
+    });
+    document.getElementById('logout').addEventListener('click',async()=>{
+      await supabase.auth.signOut();
+      location.reload();
+    });
+    document.getElementById('refresh').addEventListener('click',load);
+
+    if(supabase)supabase.auth.getSession().then(({data})=>{
+      if(data.session)showApp();
+    });
+  </script>
+</body>
+</html>
