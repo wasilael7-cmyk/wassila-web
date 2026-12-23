@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda Wassila">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#3B2F2A">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Agenda · Wassila</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--cream:#F7F1E8;--beige:#E7D6C2;--brown:#3B2F2A;--ink:#2A211D;--muted:#7A6A60;--line:rgba(59,47,42,.15);--gold:#B08D6A;--gold-claro:#D9BC93;--red:#A4442F;--card:#fff;--display:"Cormorant Garamond",Georgia,serif;--body:"DM Sans",system-ui,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;padding-bottom:env(safe-area-inset-bottom)}
+header{background:var(--brown);color:var(--cream);padding:calc(env(safe-area-inset-top) + 14px) 20px 14px;position:sticky;top:0;z-index:5}
+.marca{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px}
+.logo svg{width:44px;height:44px;flex:none}
+.logo h1{font-family:var(--display);font-weight:600;font-size:1.6rem;margin:0;letter-spacing:.04em;line-height:1}
+.logo small{display:block;font-family:var(--body);font-size:.66rem;letter-spacing:.32em;color:var(--gold-claro);margin-top:4px;font-weight:500}
+nav{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+nav button{flex:1 1 auto;background:transparent;color:var(--cream);border:1px solid rgba(247,241,232,.35);border-radius:999px;padding:9px 14px;font:inherit;font-weight:700;font-size:.92rem;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--cream);color:var(--brown)}
+main{max-width:980px;margin:0 auto;padding:22px 16px 80px}
+section[hidden]{display:none}
+.clave{position:fixed;inset:0;background:var(--brown);color:var(--cream);display:grid;place-items:center;z-index:100;padding:24px}
+.clave[hidden]{display:none}
+.clave form{display:grid;gap:14px;width:min(320px,88vw);text-align:center}
+.clave h2{color:var(--cream);margin:0}
+.clave input{text-align:center;font-size:24px;letter-spacing:.4em}
+.clave .meta{color:var(--gold-claro);font-size:.85rem}
+.clave .aviso{color:#F2D9D2}
+h2{font-family:var(--display);font-weight:600;font-size:1.9rem;margin:0 0 12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+input,select,textarea{font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);width:100%;min-width:0}
+.btn{background:var(--brown);color:var(--cream);border:0;border-radius:999px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--brown);border:1px solid var(--brown)}
+.btn.sm{padding:7px 13px;font-size:.85rem}
+.btn:disabled{opacity:.5}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:12px;display:grid;gap:6px}
+.cita{display:grid;grid-template-columns:74px 1fr auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.hora{font-family:var(--display);font-size:1.7rem;font-weight:600;color:var(--brown);line-height:1}
+.det{display:flex;flex-direction:column;gap:2px;min-width:0}
+.det span,.meta{color:var(--muted);font-size:.9rem}
+.viaje{margin:6px 0 6px 88px;padding:8px 14px;border-radius:12px;background:var(--beige);color:var(--brown);font-size:.88rem;font-weight:700}
+.viaje.alerta{background:#F2D9D2;color:var(--red)}
+.estado{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:var(--gold)}
+.acc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.acc input[type=date]{width:auto}
+.huecos{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.huecos button{background:var(--cream);border:1px solid var(--gold);border-radius:999px;padding:7px 12px;font:inherit;font-weight:700;color:var(--brown);cursor:pointer}
+.huecos button:hover{background:var(--gold);color:#fff}
+.vacio{color:var(--muted);font-style:italic}
+.aviso{font-size:.92rem;color:var(--red);font-weight:700}
+.nota{background:var(--beige);border-radius:14px;padding:12px 14px;font-size:.9rem;color:var(--brown);margin-bottom:16px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:720px}
+.form label{display:grid;gap:6px;font-size:.86rem;color:var(--muted);font-weight:700}
+.form .full{grid-column:1/-1}
+.pegar{display:grid;gap:8px;margin-bottom:18px;max-width:720px}
+.pegar label{font-weight:700;color:var(--muted);font-size:.86rem}
+@media (max-width:640px){.form{grid-template-columns:1fr}.cita{grid-template-columns:1fr}.viaje{margin-left:0}.logo h1{font-size:1.35rem}}
+</style>
+</head>
+<body>
+
+<div id="clave" class="clave" hidden>
+  <form id="claveForm" autocomplete="off">
+    <h2 id="claveTitulo">Clave de acceso</h2>
+    <input id="pin1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" aria-label="Clave" required>
+    <input id="pin2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="Repite la clave" aria-label="Repite la clave" hidden>
+    <span id="claveError" class="aviso"></span>
+    <button class="btn" type="submit">Entrar</button>
+    <span class="meta">La clave de 4 a 6 números se guarda en este dispositivo. Si la olvidas, habrá que borrar la app y perderás los datos, por eso haz copias de seguridad.</span>
+  </form>
+</div>
+
+<header>
+  <div class="marca">
+    <div class="logo">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <path d="M18 34 L38 92 L60 50 L82 92 L102 34" fill="none" stroke="#F7F1E8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="102" cy="34" r="9" fill="#B08D6A"/>
+        <circle cx="102" cy="34" r="16" fill="none" stroke="#B08D6A" stroke-width="1" opacity="0.5"/>
+      </svg>
+      <div>
+        <h1>WASSILA</h1>
+        <small>AGENDA · ESTRATEGA DIGITAL</small>
+      </div>
+    </div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" data-v="agenda" aria-selected="true">Agenda</button>
+    <button role="tab" data-v="leads" aria-selected="false">Solicitudes</button>
+    <button role="tab" data-v="nuevo" aria-selected="false">Nueva</button>
+    <button role="tab" data-v="ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+  <section id="vAgenda">
+    <div class="bar">
+      <h2>Agenda del día</h2>
+      <input id="fDia" type="date" aria-label="Día" style="width:auto">
+    </div>
+    <div id="listaCitas"></div>
+  </section>
+
+  <section id="vLeads" hidden>
+    <h2>Solicitudes</h2>
+    <div id="listaLeads"></div>
+  </section>
+
+  <section id="vNuevo" hidden>
+    <h2>Nueva solicitud</h2>
+    <div class="pegar">
+      <label for="nPegar">Pega aquí el mensaje de WhatsApp del cliente (opcional, se guarda en Notas)</label>
+      <textarea id="nPegar" rows="3"></textarea>
+    </div>
+    <form id="fNuevo" class="form">
+      <label>Nombre <input id="nNombre" required></label>
+      <label>Teléfono <input id="nTel" inputmode="tel"></label>
+      <label>Negocio <input id="nNegocio"></label>
+      <label>Tipo de negocio <input id="nTipo"></label>
+      <label>Modalidad
+        <select id="nModalidad"><option value="presencial">Presencial</option><option value="online">Online (toda España)</option></select>
+      </label>
+      <label>Zona (si es presencial) <select id="nZona"></select></label>
+      <label>Día que quiere <input id="nFecha" type="date"></label>
+      <label>Duración
+        <select id="nDuracion"><option value="60">60 min</option><option value="90" selected>90 min</option><option value="120">120 min</option></select>
+      </label>
+      <label class="full">Notas <textarea id="nNotas" rows="3"></textarea></label>
+      <div class="full"><button class="btn" type="submit">Guardar solicitud</button></div>
+    </form>
+  </section>
+
+  <section id="vAjustes" hidden>
+    <h2>Ajustes</h2>
+    <div class="nota">Tus datos se guardan solo en este dispositivo. Haz una copia de seguridad de vez en cuando; si borras los datos del navegador, se pierden.</div>
+    <div class="card">
+      <strong>Avisos de citas</strong>
+      <span class="meta">Te avisa 30 minutos antes de cada cita del día. Funciona mientras la app esté abierta.</span>
+      <div class="acc"><button class="btn sm" id="bAvisos">Activar avisos</button><span id="estadoAvisos" class="meta"></span></div>
+    </div>
+    <div class="card">
+      <strong>Solicitudes de la web</strong>
+      <span class="meta">Las personas que rellenan el formulario de tu web aparecen aquí. Pega la dirección del script y tu código secreto (los consigues al crear la hoja).</span>
+      <input id="sURL" type="url" placeholder="Dirección del script (https://script.google.com/...)" aria-label="Dirección del script">
+      <input id="sToken" type="password" placeholder="Código secreto" aria-label="Código secreto">
+      <div class="acc"><button class="btn sm" id="bGuardarSync">Guardar</button><button class="btn sm" id="bTraer">Traer solicitudes nuevas</button></div>
+      <span id="estadoSync" class="meta"></span>
+    </div>
+    <div class="card">
+      <strong>Copia de seguridad</strong>
+      <div class="acc">
+        <button class="btn sm" id="bExportar">Descargar copia</button>
+        <label class="btn ghost sm" style="cursor:pointer">Restaurar copia<input id="fImportar" type="file" accept="application/json" hidden></label>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ===== Zonas, tiempos y cuadre de agendas ===== */
+const ZONAS = {
+  'Palafrugell': [41.9167, 3.1667],
+  'Palamós': [41.8489, 3.1297],
+  "La Bisbal d'Empordà": [41.9596, 3.0371],
+  "Platja d'Aro": [41.8175, 3.0711],
+  'Sant Feliu de Guíxols': [41.7817, 3.0300],
+  'Blanes': [41.6750, 2.7928],
+  'Roses': [42.2614, 3.1756],
+  'Figueres': [42.2667, 2.9617],
+  'Girona': [41.9794, 2.8214],
+  'Barcelona': [41.3874, 2.1686]
+};
+const VELOCIDAD_KMH = 70, FACTOR_RUTA = 1.3, MIN_BUFFER = 5;
+const JORNADA = { inicio: '09:00', fin: '20:00' };
+
+function kmLineaRecta(a, b) {
+  const R = 6371, rad = x => x * Math.PI / 180;
+  const dLat = rad(b[0] - a[0]), dLon = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+// Minutos de desplazamiento estimados (línea recta × 1,3 ÷ 70 km/h + 5 min). Online = 0.
+function minutosViaje(zonaA, zonaB, tipoA = 'presencial', tipoB = 'presencial') {
+  if (tipoA === 'online' || tipoB === 'online') return 0;
+  if (!ZONAS[zonaA] || !ZONAS[zonaB]) return 30;
+  if (zonaA === zonaB) return 10;
+  const km = kmLineaRecta(ZONAS[zonaA], ZONAS[zonaB]) * FACTOR_RUTA;
+  return Math.round(km / VELOCIDAD_KMH * 60) + MIN_BUFFER;
+}
+const aMin = hhmm => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
+const aHora = min => String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0');
+
+// Horas de inicio posibles (cada 15 min) para una cita nueva, respetando desplazamientos.
+function huecosLibres(citasDia, nueva) {
+  const ini = aMin(JORNADA.inicio), fin = aMin(JORNADA.fin), dur = Number(nueva.duracion_min);
+  const ocupadas = citasDia
+    .map(c => ({ ini: aMin(c.inicio), fin: aMin(c.inicio) + Number(c.duracion_min), zona: c.zona, tipo: c.tipo }))
+    .sort((x, y) => x.ini - y.ini);
+  const libres = [];
+  for (let s = ini; s + dur <= fin; s += 15) {
+    const e = s + dur;
+    let ok = true;
+    for (const o of ocupadas) {
+      if (e <= o.ini) {
+        if (e + minutosViaje(nueva.zona, o.zona, nueva.tipo, o.tipo) > o.ini) { ok = false; break; }
+      } else if (s >= o.fin) {
+        if (o.fin + minutosViaje(o.zona, nueva.zona, o.tipo, nueva.tipo) > s) { ok = false; break; }
+      } else { ok = false; break; }
+    }
+    if (ok) libres.push(aHora(s));
+  }
+  return libres;
+}
+
+/* ===== Utilidades y almacenamiento ===== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoy = () => new Date().toLocaleDateString('sv-SE');
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2));
+const CLAVE = 'wassila-agenda-v1';
+
+let datos = { leads: [], citas: [] };
+try { datos = JSON.parse(localStorage.getItem(CLAVE)) || datos; } catch (e) {}
+function guardar() { localStorage.setItem(CLAVE, JSON.stringify(datos)); renderAll(); }
+
+const citasDelDia = f => datos.citas.filter(c => c.fecha === f).sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+/* ===== Pintar ===== */
+function renderAgenda() {
+  const f = $('fDia').value;
+  const lista = citasDelDia(f);
+  if (!lista.length) { $('listaCitas').innerHTML = '<p class="vacio">No hay citas este día.</p>'; return; }
+  let html = '';
+  lista.forEach((c, i) => {
+    html += '<div class="cita"><div class="hora">' + esc(c.inicio) + '</div>'
+      + '<div class="det"><strong>' + esc(c.negocio || c.nombre) + '</strong>'
+      + '<span>' + esc(c.zona) + ' · ' + (c.tipo === 'online' ? 'Online' : 'Presencial') + ' · ' + esc(c.duracion_min) + ' min</span>'
+      + (c.telefono ? '<span>' + esc(c.telefono) + '</span>' : '') + '</div>'
+      + '<button class="btn ghost sm" data-del="' + esc(c.id) + '">Borrar</button></div>';
+    const sig = lista[i + 1];
+    if (sig) {
+      const hueco = aMin(sig.inicio) - (aMin(c.inicio) + Number(c.duracion_min));
+      const viaje = minutosViaje(c.zona, sig.zona, c.tipo, sig.tipo);
+      const mal = hueco < viaje;
+      html += '<div class="viaje' + (mal ? ' alerta' : '') + '">Desplazamiento a la siguiente: ' + viaje + ' min · hueco: ' + hueco + ' min'
+        + (mal ? ' · NO LLEGAS A TIEMPO' : '') + '</div>';
+    }
+  });
+  $('listaCitas').innerHTML = html;
+}
+
+function renderLeads() {
+  const ls = datos.leads.filter(l => l.estado !== 'descartada' && l.estado !== 'agendada')
+    .sort((a, b) => String(a.creado || '').localeCompare(String(b.creado || '')));
+  if (!ls.length) { $('listaLeads').innerHTML = '<p class="vacio">No hay solicitudes pendientes.</p>'; return; }
+  $('listaLeads').innerHTML = ls.map(l => {
+    const zona = l.modalidad === 'online' ? 'Online (toda España)' : l.zona;
+    return '<div class="card" data-id="' + esc(l.id) + '">'
+      + '<span class="estado">' + esc(l.estado || 'nueva') + '</span>'
+      + '<strong>' + esc(l.nombre) + (l.negocio ? ' · ' + esc(l.negocio) : '') + '</strong>'
+      + '<span class="meta">' + esc(l.tipo || 'Sin tipo') + ' · ' + esc(zona) + ' · ' + esc(l.duracion_min) + ' min</span>'
+      + '<span class="meta">Teléfono: ' + esc(l.telefono || '-') + (l.fecha ? ' · Día que quiere: ' + esc(l.fecha) : '') + '</span>'
+      + (l.notas ? '<span class="meta">' + esc(l.notas) + '</span>' : '')
+      + '<div class="acc"><input type="date" class="fd" value="' + esc(l.fecha || hoy()) + '">'
+      + '<button class="btn sm" data-huecos="1">Buscar huecos</button>'
+      + '<button class="btn ghost sm" data-desc="1">Descartar</button></div>'
+      + '<div class="huecos"></div></div>';
+  }).join('');
+}
+function renderAll() { renderAgenda(); renderLeads(); }
+
+/* ===== Navegación ===== */
+const VISTAS = { agenda: 'vAgenda', leads: 'vLeads', nuevo: 'vNuevo', ajustes: 'vAjustes' };
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b ? 'true' : 'false'));
+  Object.entries(VISTAS).forEach(([k, id]) => $(id).hidden = k !== b.dataset.v);
+  window.scrollTo(0, 0);
+}));
+
+$('fDia').value = hoy();
+$('fDia').addEventListener('input', renderAgenda);
+
+/* ===== Acciones ===== */
+$('listaCitas').addEventListener('click', e => {
+  const id = e.target.dataset.del;
+  if (!id || !confirm('¿Borrar esta cita?')) return;
+  datos.citas = datos.citas.filter(c => c.id !== id);
+  guardar();
+});
+
+$('listaLeads').addEventListener('click', e => {
+  const card = e.target.closest('[data-id]');
+  if (!card) return;
+  const lead = datos.leads.find(l => l.id === card.dataset.id);
+  if (!lead) return;
+
+  if (e.target.dataset.desc) { lead.estado = 'descartada'; guardar(); return; }
+
+  if (e.target.dataset.huecos) {
+    const fecha = card.querySelector('.fd').value;
+    const libres = huecosLibres(citasDelDia(fecha), {
+      zona: lead.modalidad === 'online' ? 'Toda España' : lead.zona,
+      tipo: lead.modalidad || 'presencial', duracion_min: lead.duracion_min
+    });
+    const cont = card.querySelector('.huecos');
+    if (!libres.length) { cont.innerHTML = '<span class="aviso">Ese día no hay hueco para esta cita. Prueba otro día.</span>'; return; }
+    cont.innerHTML = libres.slice(0, 16).map(h => '<button data-agendar="' + h + '" data-fecha="' + esc(fecha) + '">' + h + '</button>').join('');
+    return;
+  }
+
+  if (e.target.dataset.agendar) {
+    const fecha = e.target.dataset.fecha, inicio = e.target.dataset.agendar;
+    datos.citas.push({
+      id: uid(), leadId: lead.id, nombre: lead.nombre, negocio: lead.negocio || '', telefono: lead.telefono || '',
+      zona: lead.modalidad === 'online' ? 'Toda España' : lead.zona, tipo: lead.modalidad || 'presencial',
+      fecha, inicio, duracion_min: Number(lead.duracion_min), notas: lead.notas || ''
+    });
+    lead.estado = 'agendada'; lead.fechaCita = fecha; lead.inicioCita = inicio;
+    guardar();
+    document.querySelector('nav button[data-v="agenda"]').click();
+    $('fDia').value = fecha; renderAgenda();
+  }
+});
+
+$('nZona').innerHTML = Object.keys(ZONAS).map(z => '<option>' + esc(z) + '</option>').join('');
+
+$('fNuevo').addEventListener('submit', e => {
+  e.preventDefault();
+  const notas = [$('nPegar').value.trim(), $('nNotas').value.trim()].filter(Boolean).join('\n\n');
+  datos.leads.push({
+    id: uid(), nombre: $('nNombre').value.trim(), telefono: $('nTel').value.trim(), negocio: $('nNegocio').value.trim(),
+    tipo: $('nTipo').value.trim(), modalidad: $('nModalidad').value, zona: $('nZona').value,
+    fecha: $('nFecha').value, duracion_min: Number($('nDuracion').value), notas, estado: 'nueva',
+    creado: new Date().toISOString()
+  });
+  e.target.reset();
+  guardar();
+  document.querySelector('nav button[data-v="leads"]').click();
+});
+
+/* ===== Copia de seguridad ===== */
+$('bExportar').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'agenda-wassila-' + hoy() + '.json' });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('fImportar').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.leads) || !Array.isArray(d.citas)) throw new Error();
+    if (!confirm('Esto sustituye los datos actuales por la copia. ¿Continuar?')) return;
+    datos = d; guardar(); alert('Copia restaurada.');
+  } catch (err) { alert('Ese archivo no es una copia válida de la agenda.'); }
+});
+
+/* ===== Avisos (mientras la app está abierta) ===== */
+const CLAVE_AVISOS = 'wassila-avisados';
+const avisados = new Set(JSON.parse(localStorage.getItem(CLAVE_AVISOS) || '[]'));
+function pintarEstadoAvisos() {
+  const ok = 'Notification' in window && Notification.permission === 'granted';
+  $('estadoAvisos').textContent = !('Notification' in window) ? 'Tu navegador no admite avisos.' : ok ? 'Activados' : 'Desactivados';
+  $('bAvisos').disabled = ok;
+}
+$('bAvisos').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  await Notification.requestPermission();
+  pintarEstadoAvisos();
+});
+function revisarAvisos() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const ahora = new Date(), minutoAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  citasDelDia(hoy()).forEach(c => {
+    const ini = aMin(c.inicio), clave = c.id + '|' + hoy();
+    if (minutoAhora >= ini - 30 && minutoAhora < ini && !avisados.has(clave)) {
+      avisados.add(clave);
+      localStorage.setItem(CLAVE_AVISOS, JSON.stringify([...avisados]));
+      new Notification('Cita en 30 minutos', { body: (c.negocio || c.nombre) + ' · ' + c.inicio + ' · ' + c.zona });
+    }
+  });
+}
+setInterval(revisarAvisos, 60000);
+
+pintarEstadoAvisos();
+renderAll();
+revisarAvisos();
+
+/* ===== Solicitudes de la web (hoja de Google) ===== */
+const CLAVE_SYNC = 'wassila-sync-v1';
+let sync = JSON.parse(localStorage.getItem(CLAVE_SYNC) || '{}');
+const SCRIPT_POR_DEFECTO = 'PEGAR_URL_DEL_SCRIPT';
+$('sURL').value = sync.url && sync.url !== SCRIPT_POR_DEFECTO ? sync.url : '';
+$('sToken').value = sync.token || '';
+
+async function traerSolicitudes(automatico) {
+  const url = sync.url, token = sync.token;
+  if (!url || !token) { if (!automatico) $('estadoSync').textContent = 'Guarda primero la dirección y el código.'; return; }
+  try {
+    const r = await fetch(url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token));
+    const d = await r.json();
+    if (!d.solicitudes) throw new Error(d.error || 'respuesta vacía');
+    const ids = new Set(datos.leads.map(l => l.id));
+    let nuevas = 0;
+    d.solicitudes.forEach(s => {
+      if (ids.has(s.id)) return;
+      const online = /online/i.test(s.modalidad || '');
+      datos.leads.push({
+        id: s.id, nombre: s.nombre || '', telefono: s.telefono || '', negocio: s.negocio || '', tipo: s.tipo || '',
+        modalidad: online ? 'online' : 'presencial',
+        zona: ZONAS[s.ciudad] ? s.ciudad : (s.ciudad || 'Palafrugell'),
+        fecha: s.fecha || '', duracion_min: 90, notas: [s.mensaje, s.email ? 'Email: ' + s.email : '', s.ciudad && !ZONAS[s.ciudad] ? 'Zona escrita: ' + s.ciudad : ''].filter(Boolean).join('\n'),
+        estado: 'nueva', creado: s.creado || new Date().toISOString()
+      });
+      nuevas++;
+    });
+    if (nuevas) guardar();
+    $('estadoSync').textContent = nuevas ? nuevas + ' solicitud(es) nueva(s) traída(s).' : (automatico ? '' : 'No hay solicitudes nuevas.');
+  } catch (err) {
+    if (!automatico) $('estadoSync').textContent = 'No se pudo conectar. Revisa la dirección y el código.';
+  }
+}
+$('bGuardarSync').addEventListener('click', () => {
+  sync = { url: $('sURL').value.trim(), token: $('sToken').value.trim() };
+  localStorage.setItem(CLAVE_SYNC, JSON.stringify(sync));
+  $('estadoSync').textContent = 'Guardado.';
+});
+$('bTraer').addEventListener('click', () => traerSolicitudes(false));
+if (sync.url && sync.url !== SCRIPT_POR_DEFECTO) traerSolicitudes(true);
+
+/* ===== Clave de acceso (PIN guardado en el dispositivo) ===== */
+(async function claveAcceso() {
+  const CLAVE_PIN = 'wassila-pin-v1';
+  const cfg = JSON.parse(localStorage.getItem(CLAVE_PIN) || 'null');
+  const pantalla = $('clave'), titulo = $('claveTitulo'), p1 = $('pin1'), p2 = $('pin2'), err = $('claveError');
+  const salt = cfg?.salt || Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');
+  const hash = async pin => {
+    const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + '|' + pin));
+    return Array.from(new Uint8Array(d), x => x.toString(16).padStart(2, '0')).join('');
+  };
+  const mostrar = () => {
+    pantalla.hidden = false; p1.value = ''; p2.value = ''; err.textContent = '';
+    titulo.textContent = cfg ? 'Introduce tu clave' : 'Crea tu clave de acceso';
+    p2.hidden = !!cfg; p2.required = !cfg;
+    setTimeout(() => p1.focus(), 50);
+  };
+  $('claveForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const pin = p1.value;
+    if (!/^\d{4,6}$/.test(pin)) { err.textContent = 'La clave debe tener entre 4 y 6 números.'; return; }
+    if (!cfg) {
+      if (pin !== p2.value) { err.textContent = 'Las claves no coinciden.'; return; }
+      localStorage.setItem(CLAVE_PIN, JSON.stringify({ salt, hash: await hash(pin) }));
+      location.reload();
+      return;
+    }
+    if (await hash(pin) === cfg.hash) { pantalla.hidden = true; p1.value = ''; }
+    else { err.textContent = 'Clave incorrecta.'; p1.value = ''; p1.focus(); }
+  });
+  // Bloquear si la app ha estado más de 1 minuto en segundo plano
+  let ocultaDesde = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { ocultaDesde = Date.now(); return; }
+    if (cfg && ocultaDesde && Date.now() - ocultaDesde > 60000) mostrar();
+  });
+  mostrar();
+})();
+</script>
+</body>
+</html>
